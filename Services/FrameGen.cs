@@ -22,6 +22,9 @@ namespace HUDNote.Services
     /// 2) PCL：游戏只对真实渲染帧发 Reflex/PCL 标记（DLSS FG）→ 真实帧数 = 有标记行数；
     ///    参考 GeraFPS Overlay（MIT）的做法：Generated = presented − game frames。
     /// 3) 帧间隔双峰：生成帧紧跟真实帧提交时，间隔呈「极短 + 长」交替，长间隔数 = 真实帧数；
+    ///    v3.6.1 起要求真的成双峰（两簇中心至少差 3 倍、分界处有明显空档，且连续 3 次快照同档），
+    ///    不再拿固定 4ms 阈值去切单峰分布 —— 250fps 左右出屏间隔本身就约 4ms，FSR 帧生成又把
+    ///    节奏抹平，旧阈值会从单峰中间随机切出 1.6~4.1× 的假倍率；
     /// 4) PresentId 差分：老环境/历史 fixture 的兼容回退（老 CSV 无 PCL/FrameType 列）。
     /// 前三路算出的倍率语义是「总出屏 / 真实帧」，且 CSV 行已经是总出屏；
     /// 第四路的语义是「每个真实帧出的屏数」，CSV 行是真实帧，两者显示口径不同 —— 由 mode 区分。
@@ -39,8 +42,23 @@ namespace HUDNote.Services
 
         private const int MinPairs = 20;
         private const uint MaxDiff = 16;
-        /// <summary>帧间隔双峰判据：小于此值视为「紧邻提交」的短间隔（ms）。</summary>
-        public const double ShortGapMs = 4.0;
+        /// <summary>帧间隔双峰（v3.6.1 收紧）：短/长两簇中心至少相差几倍才算真双峰。</summary>
+        private const double MinGapSeparation = 3.0;
+        /// <summary>两簇分界处：长簇最小间隔至少是短簇最大间隔的几倍，中间不许糊成一片。</summary>
+        private const double MinGapValleyRatio = 2.0;
+        /// <summary>短、长两簇各自至少要有这么多样本。</summary>
+        private const int MinGapCluster = 10;
+
+        /// <summary>帧间隔双峰画像（诊断日志与判据共用）。</summary>
+        public struct GapProfile
+        {
+            public int ShortCount;   // 短间隔（簇中心更低的一簇）数量
+            public int LongCount;    // 长间隔（簇中心更高的一簇）数量
+            public double Med;       // 全部有效间隔的中位数
+            public double ShortMed;  // 短簇中位数
+            public double LongMed;   // 长簇中位数
+            public bool Bimodal;     // 是否通过真双峰判据
+        }
 
         /// <summary>识别模式：决定「真实帧率 / 总出屏帧率」怎么从行数换算。</summary>
         public enum Mode
@@ -114,17 +132,15 @@ namespace HUDNote.Services
                 if (k > 0) return new Result { Multiplier = k, Mode = Mode.PclMarker };
             }
 
-            // 3) 帧间隔双峰：短间隔（<4ms）来自紧邻提交的生成帧，长间隔数 = 真实帧数。
+            // 3) 帧间隔双峰（v3.6.1 收紧）：必须真的分成两簇才认，不再用固定 4ms 当刀。
             if (gapsMs != null && gapsMs.Count >= MinPairs)
             {
-                int longGaps = 0;
-                for (int i = 0; i < gapsMs.Count; i++)
-                    if (gapsMs[i] >= ShortGapMs) longGaps++;
-                if (longGaps >= MinPairs && longGaps < gapsMs.Count * 0.9)
+                GapProfile gp = ProfileGaps(gapsMs);
+                if (gp.Bimodal)
                 {
-                    // 长间隔数 = 真实帧数；总帧数 = 间隔数 + 1。2× 下 239 个间隔里
+                    // 长间隔数 = 真实帧数；总帧数 = 有效间隔数 + 1。2× 下 239 个间隔里
                     // 120 个长 → 240/120 = 2.0。分子 +1 即可，分母别再 +1（否则 240/121=1.98）。
-                    double k = RatioFromParts(gapsMs.Count + 1, longGaps);
+                    double k = RatioFromParts(gp.ShortCount + gp.LongCount + 1, gp.LongCount);
                     if (k > 0) return new Result { Multiplier = k, Mode = Mode.GapPattern };
                 }
             }
@@ -134,6 +150,69 @@ namespace HUDNote.Services
             if (old > 0) return new Result { Multiplier = old, Mode = Mode.DiffPresentId };
 
             return new Result { Multiplier = 0, Mode = Mode.None };
+        }
+
+        /// <summary>
+        /// 帧间隔分布画像：把排序后的间隔按「一维两类最优切分」分成低/高两簇（O(n) 前缀和），
+        /// 再检查两簇是否真的分开：簇中心（中位数）相差 ≥ 3 倍，分界处（长簇最小值 / 短簇最大值）
+        /// 至少差 2 倍，且两簇各有 ≥ 10 个样本。单峰分布（如 ~250fps 出屏 ≈ 4ms 的小幅抖动）
+        /// 无论怎么切两簇都贴在一起，直接判非双峰，不会被切出假倍率。
+        /// 只回报统计，不决定倍率；Estimate 用它当 GapPattern 的判据。
+        /// </summary>
+        public static GapProfile ProfileGaps(IList<double> gapsMs)
+        {
+            var p = new GapProfile();
+            if (gapsMs == null) return p;
+            var g = new List<double>(gapsMs.Count);
+            for (int i = 0; i < gapsMs.Count; i++)
+            {
+                double x = gapsMs[i];
+                if (x > 0 && x < 1000) g.Add(x);
+            }
+            int n = g.Count;
+            if (n < MinPairs) return p;
+            g.Sort();
+            p.Med = Median(g);
+
+            // 最优二分：使两簇内平方和之和最小（1D k-means 的精确解）。
+            var sum = new double[n + 1];
+            var sq = new double[n + 1];
+            for (int i = 0; i < n; i++)
+            {
+                sum[i + 1] = sum[i] + g[i];
+                sq[i + 1] = sq[i] + g[i] * g[i];
+            }
+            int best = -1;
+            double bestSse = double.MaxValue;
+            for (int s = MinGapCluster; s <= n - MinGapCluster; s++)
+            {
+                double m1 = sum[s] / s;
+                double m2 = (sum[n] - sum[s]) / (n - s);
+                double sse = (sq[s] - s * m1 * m1) + ((sq[n] - sq[s]) - (n - s) * m2 * m2);
+                if (sse < bestSse) { bestSse = sse; best = s; }
+            }
+            if (best < 0) return p;
+
+            p.ShortCount = best;
+            p.LongCount = n - best;
+            p.ShortMed = Median(g, 0, best);
+            p.LongMed = Median(g, best, n);
+            if (p.ShortMed <= 0) return p;
+            double shortMax = g[best - 1];
+            double longMin = g[best];
+            p.Bimodal = p.LongMed >= p.ShortMed * MinGapSeparation
+                        && (shortMax <= 0 || longMin >= shortMax * MinGapValleyRatio);
+            return p;
+        }
+
+        /// <summary>已排序序列 [start, end) 的中位数。</summary>
+        private static double Median(List<double> sorted, int start = 0, int end = -1)
+        {
+            if (end < 0) end = sorted.Count;
+            int n = end - start;
+            if (n <= 0) return 0;
+            if ((n & 1) == 1) return sorted[start + n / 2];
+            return (sorted[start + n / 2 - 1] + sorted[start + n / 2]) * 0.5;
         }
 
         /// <summary>由「总量 / 真实量」算倍率，做上下限与合法性检查。</summary>

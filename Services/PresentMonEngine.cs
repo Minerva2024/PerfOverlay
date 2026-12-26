@@ -97,6 +97,8 @@ namespace HUDNote.Services
         private const double FrameGenWindowSeconds = 2.0;
         private const int FrameGenMaxFrames = 720;
         private const int FrameGenStableSnapshots = 2;
+        // 帧间隔双峰是估算里最弱的一路，v3.6.1 起要求连续 3 次快照（约 1.5 秒）同档才认。
+        private const int FrameGenStableGapSnapshots = 3;
 
         private readonly object _gate = new object();
         private readonly string _exePath;
@@ -222,6 +224,7 @@ namespace HUDNote.Services
         // 帧生成识别的连续命中状态（只在 _gate 内读写）
         private double _fgK;
         private int _fgHits;
+        private int _fgNeed = FrameGenStableSnapshots;
         private string _fgDiag = "cap=0";
         /// <summary>帧生成识别用的帧间隔缓冲（复用，避免每 500ms 分配）。</summary>
         private readonly List<ulong> _fgScratch = new List<ulong>(1024);
@@ -1058,14 +1061,20 @@ namespace HUDNote.Services
                         if (d < dmin) dmin = d;
                         if (d > dmax) dmax = d;
                     }
-                    _fgDiag = string.Format("cap=1 rows={0} gt={1} pcl={2} pairs={3} ratio={4:0.00} diff={5}-{6} k={7:0.00} m={8} hits={9}",
+                    FrameGen.GapProfile gp = FrameGen.ProfileGaps(_fgGapScratch);
+                    _fgDiag = string.Format("cap=1 rows={0} gt={1} pcl={2} pairs={3} ratio={4:0.00} diff={5}-{6} k={7:0.00} m={8} hits={9} gap=s{10}/l{11} md={12:0.0} sep={13:0.0}",
                         _fgGapScratch.Count + 1, genTypeCount, pclCount, dp,
-                        dp > 0 ? ds / dp : 0, dp > 0 ? dmin : 0, dmax, k, (int)r.Mode, _fgHits);
+                        dp > 0 ? ds / dp : 0, dp > 0 ? dmin : 0, dmax, k, (int)r.Mode, _fgHits,
+                        gp.ShortCount, gp.LongCount, gp.Med,
+                        gp.ShortMed > 0 ? gp.LongMed / gp.ShortMed : 0);
 
-                    // 倍率允许小数，两次快照小幅漂移用 SameRatio 判「同一档」。
+                    // 倍率允许小数，两次快照小幅漂移用 SameRatio 判「同一档」；
+                    // 双峰估算要求多稳一拍（FrameGenStableGapSnapshots），单峰被切出来的假值站不住。
+                    int needHits = r.Mode == FrameGen.Mode.GapPattern ? FrameGenStableGapSnapshots : FrameGenStableSnapshots;
+                    _fgNeed = needHits;
                     if (k >= FrameGen.MinRatio)
                     {
-                        if (FrameGen.SameRatio(k, _fgK)) { if (_fgHits < FrameGenStableSnapshots) _fgHits++; }
+                        if (FrameGen.SameRatio(k, _fgK)) { if (_fgHits < needHits) _fgHits++; }
                         else { _fgK = k; _fgHits = 1; }
                     }
                     else
@@ -1074,7 +1083,7 @@ namespace HUDNote.Services
                         _fgHits = 0;
                     }
 
-                    if (_fgK >= FrameGen.MinRatio && _fgHits >= FrameGenStableSnapshots)
+                    if (_fgK >= FrameGen.MinRatio && _fgHits >= _fgNeed)
                     {
                         snap.FrameGenOk = true;
                         snap.FrameGenMultiplier = _fgK;

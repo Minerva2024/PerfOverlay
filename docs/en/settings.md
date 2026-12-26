@@ -1,6 +1,6 @@
 ﻿# Settings and overlay behavior
 
-> HUDNote v3.6.0 docs. Back to [README](../../README.en.md).
+> HUDNote v3.6.1 docs. Back to [README](../../README.en.md).
 
 ## Three tabs
 
@@ -66,7 +66,7 @@ If a game is moved to another folder or drive, the old and new paths are tracked
 
 ## Grabbing logs (feedback pack)
 
-When reporting a problem, click "抓取日志" in the About window or the same item in the tray menu. The app packs the recent run logs (`hudnote-error`, `hudnote-frames`, `hudnote-handles` and their rotated files in `%TEMP%`), existing diagnostic reports from the temp folder, a copy of the settings file and an environment summary into `HUDNote-反馈包-v3.6.0-<time>.zip` right next to the exe; if the program folder is not writable it falls back to the desktop and says so in the prompt. The dialog shows the full path and offers to open the containing folder with the zip selected.
+When reporting a problem, click "抓取日志" in the About window or the same item in the tray menu. The app packs the recent run logs (`hudnote-error`, `hudnote-frames`, `hudnote-handles` and their rotated files in `%TEMP%`), existing diagnostic reports from the temp folder, a copy of the settings file and an environment summary into `HUDNote-反馈包-v3.6.1-<time>.zip` right next to the exe; if the program folder is not writable it falls back to the desktop and says so in the prompt. The dialog shows the full path and offers to open the containing folder with the zip selected.
 
 The environment summary lists the app version, system version, CPU / memory / GPU and driver, monitors, admin and capture permissions, and the current capture state (whether frame capture is running, the capture target, whether the whitelist is allowing capture). The pack never includes the play ledger `usage.json` / `usage.open.json`; logs and settings may contain program paths and process names, so open the pack and check before sending.
 

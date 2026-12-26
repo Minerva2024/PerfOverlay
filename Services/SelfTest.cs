@@ -185,6 +185,30 @@ namespace HUDNote.Services
             check("帧间隔双峰 长120/短120 → 2×", gapResult.Multiplier, 2);
             check("帧间隔判据 mode=GapPattern", (int)gapResult.Mode, (int)FrameGen.Mode.GapPattern);
 
+            // ---- v3.6.1：双峰判据收紧（A 卡 FSR 实测：250fps 出屏 ≈ 4ms，固定 4ms 阈值会切出假倍率）----
+            // 均匀 ~4ms 抖动（单峰）→ 0
+            var uniformGaps = new List<double>();
+            for (int i = 0; i < 500; i++) uniformGaps.Add(3.7 + (i % 7) * 0.1);
+            check("单峰 4ms 抖动（假双峰）→ 0", FrameGen.Estimate(501, 0, 0, uniformGaps, noIds).Multiplier, 0);
+
+            // 均匀 4ms + 少量卡顿（8% 40ms）：长尾占比太小，对应倍率超上限 → 0
+            var stutterGaps = new List<double>();
+            for (int i = 0; i < 500; i++) stutterGaps.Add(i % 12 == 0 ? 40.0 : 4.0 + (i % 3) * 0.1);
+            check("均匀 4ms + 8% 卡顿长尾 → 0", FrameGen.Estimate(501, 0, 0, stutterGaps, noIds).Multiplier, 0);
+
+            // 伪双峰：1.5ms / 4.2ms 交替（两簇中心只差 2.8 倍 < 3）→ 0
+            var pseudoGaps = new List<double>();
+            for (int i = 0; i < 480; i++) pseudoGaps.Add(i % 2 == 0 ? 1.5 : 4.2);
+            check("伪双峰 1.5/4.2ms → 0", FrameGen.Estimate(481, 0, 0, pseudoGaps, noIds).Multiplier, 0);
+
+            // 3× 真双峰：短 199 / 长 100 → 总 300 行 / 100 长 = 3.0
+            var gaps3 = new List<double>();
+            for (int c = 0; c < 99; c++) { gaps3.Add(0.3); gaps3.Add(0.3); gaps3.Add(16.7); }
+            gaps3.Add(0.3); gaps3.Add(16.7);
+            var gap3Result = FrameGen.Estimate(300, 0, 0, gaps3, noIds);
+            check("真双峰 3×（短簇占多数）→ 3×", gap3Result.Multiplier, 3);
+            check("真双峰 3× mode=GapPattern", (int)gap3Result.Mode, (int)FrameGen.Mode.GapPattern);
+
             // 差分回退：老环境（无 PCL/FrameType/双峰），差分恒 2 → 2×，rowsAreTotal=false
             var oldIds = gen(new[] { 2 }, 240, 379051);
             var diffResult = FrameGen.Estimate(240, 0, 0, null, oldIds);
