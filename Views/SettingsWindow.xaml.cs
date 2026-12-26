@@ -3695,47 +3695,7 @@ namespace HUDNote.Views
                 : "";
         }
 
-        private readonly Dictionary<string, ImageSource> _exeIconCache = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _exeIconMiss = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>读 exe 的程序图标（28px 左右够用）；文件不在或提取失败返回 null，由调用方回退首字徽章。</summary>
-        private ImageSource ExeIconFor(string exePath)
-        {
-            string p = (exePath ?? "").Trim().Trim('"');
-            if (p.Length == 0) return null;
-            ImageSource cached;
-            if (_exeIconCache.TryGetValue(p, out cached)) return cached;
-            if (_exeIconMiss.Contains(p)) return null;
-            try
-            {
-                if (!File.Exists(p)) { _exeIconMiss.Add(p); return null; }
-                using (var ico = System.Drawing.Icon.ExtractAssociatedIcon(p))
-                {
-                    if (ico == null) { _exeIconMiss.Add(p); return null; }
-                    using (var bmp = ico.ToBitmap())
-                    using (var ms = new MemoryStream())
-                    {
-                        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-                        var bi = new BitmapImage();
-                        bi.BeginInit();
-                        bi.CacheOption = BitmapCacheOption.OnLoad;
-                        bi.StreamSource = new MemoryStream(ms.ToArray());
-                        bi.EndInit();
-                        bi.Freeze();
-                        _exeIconCache[p] = bi;
-                        return bi;
-                    }
-                }
-            }
-            catch (Exception) { _exeIconMiss.Add(p); return null; }
-        }
-
-        private static string ArchiveBadge(string name)
-        {
-            string s = (name ?? "").Trim();
-            if (s.Length == 0) return "?";
-            return char.IsLetterOrDigit(s[0]) ? char.ToUpperInvariant(s[0]).ToString() : "•";
-        }
+        private readonly ExeIconCache _exeIcons = new ExeIconCache();
 
         private void BuildArchiveGameList()
         {
@@ -3784,47 +3744,7 @@ namespace HUDNote.Views
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 // 真实程序图标：成功就显示 exe 图标；取不到才回退首字徽章
-                FrameworkElement iconEl;
-                ImageSource icon = ExeIconFor(g.ExePath);
-                if (icon != null)
-                {
-                    var img = new Image
-                    {
-                        Source = icon,
-                        Width = 28,
-                        Height = 28,
-                        Stretch = Stretch.Uniform,
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-                    iconEl = img;
-                }
-                else
-                {
-                    var badge = new Border
-                    {
-                        Width = 26,
-                        Height = 26,
-                        CornerRadius = new CornerRadius(7),
-                        BorderThickness = new Thickness(1),
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    badge.SetResourceReference(Border.BackgroundProperty, sel ? "CardBg" : "SegBg");
-                    badge.SetResourceReference(Border.BorderBrushProperty, "SegBorder");
-                    var bt = new TextBlock
-                    {
-                        Text = ArchiveBadge(g.Name),
-                        FontSize = 11,
-                        FontWeight = FontWeights.SemiBold,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    bt.SetResourceReference(TextBlock.ForegroundProperty, "AccentText");
-                    badge.Child = bt;
-                    iconEl = badge;
-                }
+                FrameworkElement iconEl = _exeIcons.VisualFor(g.ExePath, g.Name, sel);
 
                 var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 var name = new TextBlock

@@ -219,6 +219,19 @@ namespace HUDNote.Services
             w(string.Format("  [{0}] 新显示项：仅「生成帧」一项 / 默认关 / 老配置保持关 / 追加在末尾 / 可改名",
                 okSet ? "通过" : "失败"));
 
+            // 6) 采集开关（v3.5.1）：只开「真实帧」也要做帧生成识别。
+            //    生成帧占 Present 行时行速率是总出屏，真实帧项要靠识别把倍率除回去；
+            //    以前只在「FPS」项打开时才采，只开真实帧（默认）的人会把总出屏当真实帧并记进账本。
+            var realOnly = new AppSettings { ShowFps = true, ShowGenFps = false };
+            var genOnly = new AppSettings { ShowFps = false, ShowGenFps = true };
+            var bothOff = new AppSettings { ShowFps = false, ShowGenFps = false };
+            bool gateOk = MonitorHost.WantsFrameGen(realOnly)
+                          && MonitorHost.WantsFrameGen(genOnly)
+                          && !MonitorHost.WantsFrameGen(bothOff);
+            if (gateOk) pass++; else fail++;
+            w(string.Format("  [{0}] 帧生成识别采集开关：只开真实帧也采 / 只开FPS也采 / 两项都关不采",
+                gateOk ? "通过" : "失败"));
+
             w(string.Format("  帧生成识别：通过 {0} 项，失败 {1} 项", pass, fail));
         }
 

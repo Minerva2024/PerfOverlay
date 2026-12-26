@@ -17,6 +17,7 @@ namespace HUDNote.Views
     {
         private readonly List<GameMonthStat> _targets = new List<GameMonthStat>();
         private readonly List<Border> _rows = new List<Border>();
+        private readonly ExeIconCache _icons = new ExeIconCache();
         private int _selected = -1;
 
         /// <summary>确认后选中的目标游戏；取消时为 null。</summary>
@@ -75,8 +76,14 @@ namespace HUDNote.Views
                     BorderBrush = Brushes.Transparent
                 };
                 var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                // 程序图标：取不到 exe 图标时回退首字徽章，与游戏档案列表同款
+                FrameworkElement iconEl = _icons.VisualFor(g.ExePath, g.Name, false);
+                Grid.SetColumn(iconEl, 0);
+                grid.Children.Add(iconEl);
 
                 var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 var name = new TextBlock
@@ -99,7 +106,7 @@ namespace HUDNote.Views
                 };
                 path.SetResourceReference(TextBlock.ForegroundProperty, "TextHint");
                 texts.Children.Add(path);
-                Grid.SetColumn(texts, 0);
+                Grid.SetColumn(texts, 1);
                 grid.Children.Add(texts);
 
                 var meta = new TextBlock
@@ -110,7 +117,7 @@ namespace HUDNote.Views
                     Margin = new Thickness(10, 0, 0, 0)
                 };
                 meta.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-                Grid.SetColumn(meta, 1);
+                Grid.SetColumn(meta, 2);
                 grid.Children.Add(meta);
 
                 row.Child = grid;

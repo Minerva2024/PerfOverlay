@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b>开发语言</b> C# · WPF · .NET Framework 4.8 &nbsp;|&nbsp; <b>平台</b> Windows 10 1809+ / 11 · x64 &nbsp;|&nbsp; <b>体积</b> 单文件约 1.6 MB &nbsp;|&nbsp; <b>版本</b> v3.5.0 &nbsp;|&nbsp; <b>许可</b> MIT
+  <b>开发语言</b> C# · WPF · .NET Framework 4.8 &nbsp;|&nbsp; <b>平台</b> Windows 10 1809+ / 11 · x64 &nbsp;|&nbsp; <b>体积</b> 单文件约 1.6 MB &nbsp;|&nbsp; <b>版本</b> v3.5.1 &nbsp;|&nbsp; <b>许可</b> MIT
 </p>
 
 ---
@@ -105,7 +105,7 @@ HUDNote 主体是个游戏内性能浮窗：透明、无边框、点击穿透，
 
 ## 快速上手
 
-1. 到 [Releases](https://github.com/Minerva2024/HUDNote/releases/latest) 下载 `HUDNote-3.5.0.exe` 双击运行。采集帧数需要管理员权限，拒绝提权也能开，只是帧率类指标不可用。
+1. 到 [Releases](https://github.com/Minerva2024/HUDNote/releases/latest) 下载 `HUDNote-3.5.1.exe` 双击运行。采集帧数需要管理员权限，拒绝提权也能开，只是帧率类指标不可用。
 2. 白名单固定开启且初始为空。双击托盘图标打开设置窗口，在「监控设置 → 行为」里添加白名单程序，或者切到目标程序按白名单快捷键，浮窗才会出现。
 3. 浮窗默认在右上档，位置、外观、显示项都在「监控设置」里改；显示 / 隐藏浮窗与退出在托盘右键菜单。想翻记录就切到「日历总览」或「游戏档案」。
 

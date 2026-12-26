@@ -680,10 +680,16 @@ namespace HUDNote.Services
             return snap;
         }
 
-        /// <summary>是否需要采集帧生成识别：只要「生成帧」显示项开着。</summary>
-        private static bool WantsFrameGen(AppSettings s)
+        /// <summary>
+        /// 是否需要采集帧生成识别：只要「真实帧」或「FPS（生成帧）」任一开着就要采。
+        /// 生成帧占独立 Present 行时（FSR / XeSS / 新版 DLSS），行速率本身就是总出屏；
+        /// 「真实帧」项要显示真正渲染的帧率，就得靠这一路识别把倍率除回去 ——
+        /// 只在「FPS」项打开时才采的话，只开真实帧（默认）的人会把总出屏当成真实帧，还会记进账本均值。
+        /// 两项都关（只剩 1% Low / 帧时）时不采，保持零开销。
+        /// </summary>
+        internal static bool WantsFrameGen(AppSettings s)
         {
-            return s != null && s.ShowGenFps;
+            return s != null && (s.ShowFps || s.ShowGenFps);
         }
 
         /// <summary>

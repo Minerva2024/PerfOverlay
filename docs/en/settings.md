@@ -1,6 +1,6 @@
 ﻿# Settings and overlay behavior
 
-> HUDNote v3.5.0 docs. Back to [README](../../README.en.md).
+> HUDNote v3.5.1 docs. Back to [README](../../README.en.md).
 
 ## Three tabs
 
@@ -62,7 +62,7 @@ The right column shows the selected game:
 
 The archive covers finished sessions only; active days are counted after splitting sessions by date.
 
-If a game is moved to another folder or drive, the old and new paths are tracked as two separate games. The "合并到…" button at the top right of the overview opens a target picker; check the two paths, session counts, time and run counts, then confirm to rewrite the current game's finished sessions to the target path. Duration, run counts and averages stay the same. Before writing, `usage.json` is backed up next to itself as `usage.json.bak-<timestamp>`. Both games must carry an exe path, and the merge is refused while the current game is still being recorded.
+If a game is moved to another folder or drive, the old and new paths are tracked as two separate games. The "合并到…" button at the top right of the overview opens a target picker where each candidate shows its program icon (a first-letter badge when unavailable). Pick a target, check the two paths, session counts, time and run counts, then confirm to rewrite the current game's finished sessions to the target path. Duration, run counts and averages stay the same. Before writing, `usage.json` is backed up next to itself as `usage.json.bak-<timestamp>`. Both games must carry an exe path, and the merge is refused while the current game is still being recorded.
 
 ## Color thresholds
 
