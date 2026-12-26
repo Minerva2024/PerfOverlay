@@ -2332,6 +2332,178 @@ namespace HUDNote.Services
             w("");
         }
 
+        /// <summary>v3.5.0 路径合并：纯函数（只改 ExePath、不改入参、合并键同口径）+ 账本写回（备份/幂等/进行中拒绝）。</summary>
+        private static void RunUsagePathMergeChecks(Action<string> w)
+        {
+            int pass = 0, fail = 0;
+            Action<string, bool, string> check = (name, ok, detail) =>
+            {
+                if (ok) pass++; else fail++;
+                w(string.Format("  [{0}] {1}{2}", ok ? "通过" : "失败", name,
+                    string.IsNullOrEmpty(detail) ? "" : "：" + detail));
+            };
+            Func<byte[], byte[], bool> sameBytes = (a, b) =>
+            {
+                if (a == null || b == null || a.Length != b.Length) return false;
+                for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+                return true;
+            };
+
+            try
+            {
+                // 1) CanMerge / PathKey
+                check("CanMerge：路径键大小写/空白无关；空路径与同路径不可合并",
+                    UsagePathMerge.CanMerge("D:/Games/A/game.exe", " D:/Games/B/GAME.exe ")
+                    && !UsagePathMerge.CanMerge("", "D:/Games/B/game.exe")
+                    && !UsagePathMerge.CanMerge("D:/Games/A/game.exe", "")
+                    && !UsagePathMerge.CanMerge("D:/Games/A/game.exe", " d:/games/a/GAME.EXE ")
+                    && UsagePathMerge.PathKey(" d:/Games/A/game.exe ") == "E|d:/games/a/game.exe"
+                    && UsagePathMerge.PathKey("   ") == "",
+                    "key=" + UsagePathMerge.PathKey(" d:/Games/A/game.exe "));
+
+                // 2) Merge 纯函数：只改命中会话的 ExePath，不改入参，其余字段原样
+                var srcList = new List<UsageSession>
+                {
+                    new UsageSession { ExePath = "D:/Games/A/game.exe", Name = "GameX",
+                        StartLocal = "2027-05-01 10:00:00", EndLocal = "2027-05-01 11:00:00",
+                        DurationSec = 3600, AvgFps = 60, AvgCpuPowerW = 80, ClosedReason = "exit" },
+                    new UsageSession { ExePath = "D:/Games/B/game.exe", Name = "GameX",
+                        StartLocal = "2027-05-01 12:00:00", EndLocal = "2027-05-01 12:30:00",
+                        DurationSec = 1800, AvgFps = 100 },
+                    new UsageSession { ExePath = "", Name = "GameY",
+                        StartLocal = "2027-05-02 10:00:00", EndLocal = "2027-05-02 10:30:00",
+                        DurationSec = 1800, AvgFps = 50 },
+                    new UsageSession { ExePath = "D:/Games/C/other.exe", Name = "Other",
+                        StartLocal = "2027-05-03 10:00:00", EndLocal = "2027-05-03 11:00:00",
+                        DurationSec = 3600, AvgFps = 30 }
+                };
+                var merged = UsagePathMerge.Merge(srcList, " d:/games/A/GAME.exe ", " D:/Games/B/game.exe ");
+                bool keepRest = merged.Count == 4
+                    && ReferenceEquals(merged[1], srcList[1])
+                    && ReferenceEquals(merged[2], srcList[2])
+                    && ReferenceEquals(merged[3], srcList[3]);
+                bool hitCopy = merged.Count > 0 && !ReferenceEquals(merged[0], srcList[0])
+                    && merged[0].ExePath == "D:/Games/B/game.exe"
+                    && merged[0].Name == "GameX" && Math.Abs(merged[0].DurationSec - 3600) < 0.01
+                    && merged[0].AvgFps == 60 && merged[0].AvgCpuPowerW == 80
+                    && merged[0].StartLocal == "2027-05-01 10:00:00" && merged[0].ClosedReason == "exit";
+                check("Merge：命中项复制并改 ExePath（去空白/大小写无关），时长/均值/其他字段原样；未命中沿用原引用",
+                    hitCopy && keepRest,
+                    merged.Count > 0 ? merged[0].ExePath + " / " + merged[0].Name + " / " + merged[0].DurationSec : "条数=" + merged.Count);
+                check("Merge：不改入参（原列表 A 仍为旧路径）",
+                    srcList[0].ExePath == "D:/Games/A/game.exe", srcList[0].ExePath);
+
+                var mMerge = UsageCalendar.Build(merged, 2027, 5, RunCountMode.ByStart);
+                GameMonthStat gxB = null;
+                bool hasA = false;
+                for (int i = 0; i < mMerge.Games.Count; i++)
+                {
+                    if (mMerge.Games[i].ExePath == "D:/Games/B/game.exe") gxB = mMerge.Games[i];
+                    if (mMerge.Games[i].ExePath == "D:/Games/A/game.exe") hasA = true;
+                }
+                check("合并后日历聚合：同名不同路径只剩 1 条（5400s / 2 场 / 均值 73.333），路径键与名称键互不串",
+                    mMerge.Games.Count == 3 && !hasA && gxB != null
+                    && Math.Abs(gxB.DurationSec - 5400) < 0.01 && gxB.Sessions == 2 && gxB.Runs == 2
+                    && CalNear(gxB.AvgFps, 73.333),
+                    string.Format("games={0} B={1:0.#}/{2}场/{3}次/fps{4}",
+                        mMerge.Games.Count, gxB == null ? -1 : gxB.DurationSec,
+                        gxB == null ? -1 : gxB.Sessions, gxB == null ? -1 : gxB.Runs,
+                        gxB == null ? "-" : gxB.AvgFps.ToString()));
+
+                // 3) Preview
+                var pv = UsagePathMerge.Preview(srcList, "D:/Games/A/game.exe", "D:/Games/B/game.exe");
+                check("Preview：源 1 场 3600s / 目标 1 场 1800s",
+                    pv.SourceSessions == 1 && pv.TargetSessions == 1
+                    && Math.Abs(pv.SourceDurationSec - 3600) < 0.01 && Math.Abs(pv.TargetDurationSec - 1800) < 0.01,
+                    string.Format("{0}场/{1:0.#}s → {2}场/{3:0.#}s",
+                        pv.SourceSessions, pv.SourceDurationSec, pv.TargetSessions, pv.TargetDurationSec));
+
+                // 4) 无效输入：源=目标 / 空路径 → 原样返回，不迁走
+                var same = UsagePathMerge.Merge(srcList, "D:/Games/A/game.exe", " d:/games/a/GAME.exe ");
+                var emptyFrom = UsagePathMerge.Merge(srcList, "", "D:/Games/B/game.exe");
+                check("Merge：源=目标 / 空路径时原样返回（不迁走任何会话）",
+                    same.Count == 4 && same[0].ExePath == "D:/Games/A/game.exe"
+                    && emptyFrom.Count == 4 && emptyFrom[0].ExePath == "D:/Games/A/game.exe",
+                    same[0].ExePath + " | " + emptyFrom[0].ExePath);
+
+                // 5) UsageStore.MergePath：写入、备份、幂等、进行中拒绝
+                string tmp = Path.Combine(Path.GetTempPath(), "hudnote-merge-selftest-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                Directory.CreateDirectory(tmp);
+                try
+                {
+                    UsageStore.UseDirectoryForTest(tmp);
+                    UsageStore.Append(srcList[0]);
+                    UsageStore.Append(srcList[1]);
+                    UsageStore.Append(srcList[3]);
+                    byte[] beforeBytes = File.ReadAllBytes(UsageStore.FilePath);
+
+                    var r1 = UsageStore.MergePath("D:/Games/A/game.exe", "D:/Games/B/game.exe");
+                    bool backupOk = !string.IsNullOrEmpty(r1.BackupPath) && File.Exists(r1.BackupPath)
+                        && r1.BackupPath.StartsWith(UsageStore.FilePath + ".bak-", StringComparison.Ordinal);
+                    bool backupSame = backupOk && sameBytes(File.ReadAllBytes(r1.BackupPath), beforeBytes);
+                    var after = UsageStore.ReadSessions();
+                    int cntA = 0, cntB = 0;
+                    double durB = 0, durAll = 0;
+                    for (int i = 0; i < after.Count; i++)
+                    {
+                        UsageSession s = after[i];
+                        durAll += s.DurationSec;
+                        if (s.ExePath == "D:/Games/A/game.exe") cntA++;
+                        if (s.ExePath == "D:/Games/B/game.exe") { cntB++; durB += s.DurationSec; }
+                    }
+                    check("MergePath：改写 1 条、原账本备份逐字节一致、合并后 A=0 条 B=2 条且总时长守恒",
+                        r1.Success && r1.Changed == 1 && backupOk && backupSame && after.Count == 3
+                        && cntA == 0 && cntB == 2 && Math.Abs(durB - 5400) < 0.01 && Math.Abs(durAll - 9000) < 0.01,
+                        string.Format("success={0} changed={1} backup={2} A={3} B={4} durB={5:0.#} all={6:0.#}",
+                            r1.Success, r1.Changed, backupOk, cntA, cntB, durB, durAll));
+
+                    int bakCount1 = Directory.GetFiles(tmp, "usage.json.bak-*").Length;
+                    var r2 = UsageStore.MergePath("D:/Games/A/game.exe", "D:/Games/B/game.exe");
+                    int bakCount2 = Directory.GetFiles(tmp, "usage.json.bak-*").Length;
+                    check("MergePath：再次合并无命中 → Success / Changed=0，不新增备份",
+                        r2.Success && r2.Changed == 0 && bakCount2 == bakCount1,
+                        string.Format("success={0} changed={1} bak={2}→{3}", r2.Success, r2.Changed, bakCount1, bakCount2));
+
+                    // 进行中心跳里有源路径 → 拒绝，账本不动、不新增备份
+                    UsageStore.SaveOpen(new List<UsageSession>
+                    {
+                        new UsageSession { ExePath = "D:/Games/A/game.exe", Name = "GameX",
+                            StartLocal = "2027-05-01 12:00:00", DurationSec = 600 }
+                    });
+                    byte[] beforeBusy = File.ReadAllBytes(UsageStore.FilePath);
+                    var rBusy = UsageStore.MergePath("D:/Games/A/game.exe", "D:/Games/B/game.exe");
+                    bool busyUntouched = sameBytes(File.ReadAllBytes(UsageStore.FilePath), beforeBusy)
+                        && Directory.GetFiles(tmp, "usage.json.bak-*").Length == bakCount2;
+                    check("MergePath：源路径有进行中会话时拒绝（Busy=true），账本与备份均不动",
+                        !rBusy.Success && rBusy.Busy && busyUntouched,
+                        string.Format("success={0} busy={1} err={2} untouched={3}",
+                            rBusy.Success, rBusy.Busy, rBusy.Error, busyUntouched));
+                    UsageStore.SaveOpen(null);
+
+                    // 空路径 / 源=目标 → 失败且不改账本
+                    var rBad = UsageStore.MergePath("", "D:/Games/B/game.exe");
+                    var rSame = UsageStore.MergePath("D:/Games/B/game.exe", " d:/games/b/GAME.exe ");
+                    check("MergePath：空路径 / 源=目标 → 失败且不动账本",
+                        !rBad.Success && !rSame.Success
+                        && sameBytes(File.ReadAllBytes(UsageStore.FilePath), beforeBusy),
+                        rBad.Error + " | " + rSame.Error);
+                }
+                finally
+                {
+                    UsageStore.UseDirectoryForTest(null);
+                    try { Directory.Delete(tmp, true); } catch (Exception) { }
+                }
+            }
+            catch (Exception ex)
+            {
+                fail++;
+                w("  [失败] 路径合并自检异常: " + ex.Message);
+            }
+
+            w(string.Format("  路径合并：通过 {0} 项，失败 {1} 项", pass, fail));
+            w("");
+        }
+
         public static void Run()
         {            var sb = new StringBuilder();
             Action<string> w = line => sb.AppendLine(line);
@@ -2575,6 +2747,10 @@ namespace HUDNote.Services
 
             w("--- 游戏日历统计（v3.1.0）---");
             RunUsageCalendarChecks(w);
+            w("");
+
+            w("--- 路径合并（v3.5.0）---");
+            RunUsagePathMergeChecks(w);
             w("");
 
             w("--- ETW 会话清理（不得误杀当前采集会话）---");

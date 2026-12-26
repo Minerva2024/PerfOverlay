@@ -1171,13 +1171,22 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid Grid.Row="0">
-                                <TextBlock x:Name="TxtArchName" Text="—" FontSize="13.5" FontWeight="SemiBold"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="TxtArchName" Grid.Column="0" Text="—" FontSize="13.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="TxtArchPath" Text="" FontSize="10.5"
-                                           Foreground="{DynamicResource TextHint}" HorizontalAlignment="Right"
-                                           VerticalAlignment="Center" Margin="12,1,0,0" MaxWidth="360"
+                                <TextBlock x:Name="TxtArchPath" Grid.Column="1" Text="" FontSize="10.5"
+                                           Foreground="{DynamicResource TextHint}" VerticalAlignment="Center"
+                                           Margin="12,1,10,0" MaxWidth="300"
                                            TextTrimming="CharacterEllipsis" />
+                                <Button x:Name="BtnArchMerge" Grid.Column="2" Content="{DynamicResource L.ArchiveMergeButton}"
+                                        Style="{StaticResource GhostButton}" FontSize="11" Padding="7,2"
+                                        ToolTip="{DynamicResource L.ArchiveMergeTip}" IsEnabled="False"
+                                        Click="OnArchiveMergeClick" VerticalAlignment="Center" />
                             </Grid>
                             <Grid Grid.Row="1" Margin="0,6,0,0">
                                 <Grid.ColumnDefinitions>

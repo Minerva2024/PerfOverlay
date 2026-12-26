@@ -331,4 +331,17 @@ STRINGS = [
     ("ArchiveSessionsTitle", "最近会话"),
     ("ArchiveSessionsPage", "共 {0} 场  {1} / {2}"),
     ("ArchiveSessionsEmpty", "这款游戏还没有已收尾的会话"),
+    # ---- v3.5.0：路径合并 ----
+    ("ArchiveMergeButton", "合并到…"),
+    ("ArchiveMergeTip", "记录因路径变化分成多条时，把这款游戏合并到另一个路径（只改 exe 路径，合并前自动备份）"),
+    ("MergeTitle", "合并到其他游戏"),
+    ("MergeHint", "把「{0}」的记录并入选中的目标游戏。只改写每场会话的 exe 路径，时长、次数与各项均值不变；执行前自动备份 usage.json。"),
+    ("MergePickEmpty", "没有其他带 exe 路径的游戏可合并"),
+    ("MergePickConfirm", "下一步"),
+    ("MergeConfirmBody", "将「{0}」合并到「{1}」：\n\n源：{2}\n　{3} 场 · {4} · {5} 次\n目标：{6}\n　{7} 场 · {8} · {9} 次\n\n只改写这些会话的 exe 路径，时长、次数与均值不变。合并前会自动备份 usage.json。确定继续？"),
+    ("MergeNoPath", "当前游戏没有记录 exe 路径，无法按路径合并。"),
+    ("MergeBusy", "「{0}」正在记录中，请先退出该游戏再合并。"),
+    ("MergeNothing", "没有需要合并的记录。"),
+    ("MergeDone", "已合并 {0} 场记录到「{1}」。\n原账本备份：{2}"),
+    ("MergeFailed", "合并失败：{0}"),
 ]

@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="docs/logo.png" width="96" height="96" alt="HUDNote">
 </p>
 
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b>开发语言</b> C# · WPF · .NET Framework 4.8 &nbsp;|&nbsp; <b>平台</b> Windows 10 1809+ / 11 · x64 &nbsp;|&nbsp; <b>体积</b> 单文件约 1.6 MB &nbsp;|&nbsp; <b>版本</b> v3.4.1 &nbsp;|&nbsp; <b>许可</b> MIT
+  <b>开发语言</b> C# · WPF · .NET Framework 4.8 &nbsp;|&nbsp; <b>平台</b> Windows 10 1809+ / 11 · x64 &nbsp;|&nbsp; <b>体积</b> 单文件约 1.6 MB &nbsp;|&nbsp; <b>版本</b> v3.5.0 &nbsp;|&nbsp; <b>许可</b> MIT
 </p>
 
 ---
@@ -87,6 +87,7 @@ HUDNote 主体是个游戏内性能浮窗：透明、无边框、点击穿透，
 - 「游戏统计」按游戏汇总时长、次数、平均真实帧、平均 1% Low、平均帧时、平均 CPU/GPU 使用率与功耗，以及预估耗能；范围可切本月、近 3 月、今年、全部。最多列 6 款。
 - 点热力图上任意一天，右侧换成当日明细：当天场次、合计时长与预估耗能，下面列每场的起止时刻、当时的各项平均指标和预估耗能（最多最近的 6 场）。
 - 游戏档案里是单个维度：该游戏的累计与平均读数、自己的月历、最近 6 个月走势（只留时长条和时长·次数）和每场会话明细，每页 4 场。
+- 同一款游戏换了目录或盘符会按旧路径、新路径分别记账；在游戏档案概览右上角点「合并到…」选目标游戏并确认，就把当前游戏已收尾的记录并到目标路径，只改 exe 路径，合并前自动备份 `usage.json`。
 
 ![HUDNote 游戏档案](docs/archive.png)
 
@@ -104,7 +105,7 @@ HUDNote 主体是个游戏内性能浮窗：透明、无边框、点击穿透，
 
 ## 快速上手
 
-1. 到 [Releases](https://github.com/Minerva2024/HUDNote/releases/latest) 下载 `HUDNote-3.4.1.exe` 双击运行。采集帧数需要管理员权限，拒绝提权也能开，只是帧率类指标不可用。
+1. 到 [Releases](https://github.com/Minerva2024/HUDNote/releases/latest) 下载 `HUDNote-3.5.0.exe` 双击运行。采集帧数需要管理员权限，拒绝提权也能开，只是帧率类指标不可用。
 2. 白名单固定开启且初始为空。双击托盘图标打开设置窗口，在「监控设置 → 行为」里添加白名单程序，或者切到目标程序按白名单快捷键，浮窗才会出现。
 3. 浮窗默认在右上档，位置、外观、显示项都在「监控设置」里改；显示 / 隐藏浮窗与退出在托盘右键菜单。想翻记录就切到「日历总览」或「游戏档案」。
 

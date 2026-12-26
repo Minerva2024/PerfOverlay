@@ -275,6 +275,89 @@ namespace HUDNote.Services
             }
         }
 
+        /// <summary>
+        /// 把旧路径的已收尾会话改写到新路径（游戏档案「合并到…」用，v3.5.0）。
+        /// 只改命中会话的 ExePath，其余字段不动；源/目标必须都是非空路径且不同（见 UsagePathMerge.CanMerge）。
+        /// 命中前先备份 usage.json 为 usage.json.bak-&lt;yyyyMMdd-HHmmss&gt;；备份失败不写；
+        /// 若 usage.open.json 里有源路径的进行中会话则拒绝（否则该场收尾时又会按旧路径落一条）；
+        /// 没有命中的会话时不写盘、不备份，返回 Success=true / Changed=0。
+        /// </summary>
+        public static PathMergeResult MergePath(string fromExe, string toExe)
+        {
+            var r = new PathMergeResult();
+            string fromKey = UsagePathMerge.PathKey(fromExe);
+            string toKey = UsagePathMerge.PathKey(toExe);
+            string toTrim = (toExe ?? "").Trim();
+            if (!UsagePathMerge.CanMerge(fromExe, toExe))
+            {
+                r.Error = fromKey.Length == 0 || toKey.Length == 0 ? "路径为空" : "源与目标路径相同";
+                return r;
+            }
+            lock (Gate)
+            {
+                if (SuppressWrites) { r.Error = "写入已抑制"; return r; }
+                var open = ReadFile(OpenFilePath).Sessions;
+                for (int i = 0; i < open.Count; i++)
+                {
+                    var o = open[i];
+                    if (o != null && string.Equals(UsageCalendar.GameKey(o.ExePath, o.Name), fromKey, StringComparison.Ordinal))
+                    {
+                        r.Busy = true;
+                        r.Error = "源游戏有正在进行的记录";
+                        return r;
+                    }
+                }
+                var data = ReadFile(FilePath);
+                int changed = 0;
+                for (int i = 0; i < data.Sessions.Count; i++)
+                {
+                    var s = data.Sessions[i];
+                    if (s == null) continue;
+                    if (string.Equals(UsageCalendar.GameKey(s.ExePath, s.Name), fromKey, StringComparison.Ordinal))
+                    {
+                        s.ExePath = toTrim;
+                        changed++;
+                    }
+                }
+                if (changed == 0)
+                {
+                    r.Success = true;
+                    r.Changed = 0;
+                    Log("路径合并：没有命中的会话（" + fromKey + "）");
+                    return r;
+                }
+                string path = FilePath;
+                string backup = "";
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                        backup = path + ".bak-" + stamp;
+                        int n = 1;
+                        while (File.Exists(backup)) backup = path + ".bak-" + stamp + "-" + (n++);
+                        File.Copy(path, backup, false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    r.Error = "备份失败：" + ex.Message;
+                    Log("路径合并备份失败：" + ex.Message);
+                    return r;
+                }
+                if (!WriteFile(path, data))
+                {
+                    r.Error = "写入失败";
+                    return r;
+                }
+                r.Success = true;
+                r.Changed = changed;
+                r.BackupPath = backup;
+                Log(string.Format("路径合并：{0} 条 → {1}（备份 {2}）", changed, toKey, backup));
+                return r;
+            }
+        }
+
         /// <summary>清空账本（已收尾 + 未收尾心跳）。</summary>
         public static void ClearAll()
         {
@@ -284,6 +367,21 @@ namespace HUDNote.Services
                 try { if (File.Exists(OpenFilePath)) File.Delete(OpenFilePath); } catch (Exception) { }
             }
         }
+    }
+
+    /// <summary>路径合并的结果（UsageStore.MergePath）。</summary>
+    public sealed class PathMergeResult
+    {
+        /// <summary>是否成功（Changed=0 也算成功：没有命中的会话）。</summary>
+        public bool Success;
+        /// <summary>被改写 ExePath 的会话条数。</summary>
+        public int Changed;
+        /// <summary>合并前的账本备份路径（usage.json.bak-…）；无命中/未写盘时为空串。</summary>
+        public string BackupPath = "";
+        /// <summary>失败原因（中文短句，界面直接展示）；成功时为空串。</summary>
+        public string Error = "";
+        /// <summary>失败是否因为源路径正有进行中的会话（界面换成「请先退出该游戏」提示）。</summary>
+        public bool Busy;
     }
 
     /// <summary>账本时间格式与按天拆分（纯函数，自检直接钉住）。</summary>

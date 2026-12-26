@@ -1,6 +1,6 @@
-# Known limitations
+﻿# Known limitations
 
-> HUDNote v3.4.1 docs. Back to [README](../../README.en.md).
+> HUDNote v3.5.0 docs. Back to [README](../../README.en.md).
 
 - No auto-hide in game and auto-show on exit. Windows offers no public, reliable way to tell whether the foreground app is a game, so this project uses a process whitelist that is always on plus follow capture target. "监控桌面程序" only lets foreground programs show the overlay while no whitelisted game is running; it does not detect games either.
 - No network access, no update check and no auto-update. To upgrade, download the new `HUDNote-<version>.exe` from Releases and replace the old file yourself.
@@ -25,4 +25,5 @@
 - Page limits: 游戏统计 lists at most 6 games (the rest are summarized as "另有 N 个游戏未显示"); day detail lists the latest 6 sessions; 游戏档案 lists 8 games per page and 4 recent sessions per page. All of these page instead of scrolling. The monthly heat map shows one calendar month at a time; there is no full-year view.
 - Desktop monitoring only applies while no whitelisted program is running; foreground programs captured that way are display-only and never enter 日历总览, 游戏统计 or 游戏档案.
 - Game icons are read from the exe itself; if the exe has been moved or deleted, or reading fails, the list and archive fall back to a first-letter badge.
+- A game is identified by its full exe path: moving one game to another folder or drive makes it show up as two games, merged manually with "合并到…" in the archive overview. Only games with an exe path can take part; old records without a path (name-only) are never moved, and a merge is refused while the source game is being recorded. Each merge leaves a `usage.json.bak-<timestamp>` backup next to the ledger and these backups are not cleaned up automatically.
 - Estimated energy is only an estimate: it adds average power times duration per session, underestimates when only one side's power is readable, and hides when neither is. Monitors, motherboard, RAM, fans and peripherals are not included, and it is not a utility-meter measurement.

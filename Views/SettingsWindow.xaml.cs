@@ -3869,6 +3869,63 @@ namespace HUDNote.Views
             BuildArchiveDetail();
         }
 
+        /// <summary>
+        /// 合并到其他游戏（v3.5.0）：选目标 → 核对确认 → 改账本里的 exe 路径 → 刷新档案并选中目标。
+        /// 记录因游戏搬到别的盘/目录而分成多条时，把旧路径那条并到新路径；只改 ExePath，时长与均值不变。
+        /// </summary>
+        private void OnArchiveMergeClick(object sender, RoutedEventArgs e)
+        {
+            if (!_archHasSel) return;
+            GameMonthStat src = null;
+            for (int i = 0; i < _archiveGames.Count; i++)
+                if (SameArchiveGame(_archiveGames[i].ExePath, _archiveGames[i].Name, _archSelExe, _archSelName))
+                { src = _archiveGames[i]; break; }
+            if (src == null) return;
+
+            if (UsagePathMerge.PathKey(src.ExePath).Length == 0)
+            {
+                MessageBox.Show(this, UiText.T("L.MergeNoPath"), UiText.T("L.MergeTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            GameMonthStat target = MergeGameWindow.Pick(this, _archiveGames, src.ExePath, src.Name);
+            if (target == null) return;
+            if (UsagePathMerge.PathKey(target.ExePath).Length == 0) return;
+
+            string body = UiText.F("L.MergeConfirmBody",
+                src.Name, target.Name,
+                src.ExePath ?? "", src.Sessions, UsageCalendar.FormatDuration(src.DurationSec), src.Runs,
+                target.ExePath ?? "", target.Sessions, UsageCalendar.FormatDuration(target.DurationSec), target.Runs);
+            MessageBoxResult ans = MessageBox.Show(this, body, UiText.T("L.MergeTitle"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (ans != MessageBoxResult.Yes) return;
+
+            PathMergeResult res = UsageStore.MergePath(src.ExePath, target.ExePath);
+            if (!res.Success)
+            {
+                string msg = res.Busy ? UiText.F("L.MergeBusy", src.Name) : UiText.F("L.MergeFailed", res.Error);
+                MessageBox.Show(this, msg, UiText.T("L.MergeTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                RefreshArchive();
+                return;
+            }
+            if (res.Changed == 0)
+            {
+                MessageBox.Show(this, UiText.T("L.MergeNothing"), UiText.T("L.MergeTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                RefreshArchive();
+                return;
+            }
+
+            // 合并后选中目标游戏（按路径匹配新列表），整页重算
+            _archSelExe = (target.ExePath ?? "").Trim();
+            _archSelName = target.Name ?? "";
+            _archSessPage = 0;
+            RefreshArchive();
+            MessageBox.Show(this, UiText.F("L.MergeDone", res.Changed, target.Name, res.BackupPath),
+                UiText.T("L.MergeTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void BuildArchiveDetail()
         {
             ArchCalGrid.Children.Clear();
@@ -3878,6 +3935,7 @@ namespace HUDNote.Views
             {
                 TxtArchName.Text = "—";
                 TxtArchPath.Text = "";
+                BtnArchMerge.IsEnabled = false;
                 TxtArchTotal.Text = "—";
                 TxtArchRuns.Text = "—";
                 TxtArchDays.Text = "—";
@@ -3904,6 +3962,7 @@ namespace HUDNote.Views
 
             TxtArchName.Text = g.Name;
             TxtArchPath.Text = g.ExePath ?? "";
+            BtnArchMerge.IsEnabled = true;
             TxtArchTotal.Text = UsageCalendar.FormatDuration(g.DurationSec);
             TxtArchRuns.Text = g.Runs.ToString();
             TxtArchEnergy.Text = g.EnergyWh.HasValue ? UsageCalendar.FormatEnergyWh(g.EnergyWh.Value) : "—";

@@ -1,6 +1,6 @@
-# Process whitelist and capture target
+﻿# Process whitelist and capture target
 
-> HUDNote v3.4.1 docs. Back to [README](../../README.en.md).
+> HUDNote v3.5.0 docs. Back to [README](../../README.en.md).
 
 In HUDNote the whitelist is always on and has no off switch. It starts empty, and an empty whitelist means no capture, no overlay and no records, so first add programs under "监控设置 → 行为 → 白名单程序". The old `WhitelistEnabled` field has been removed; if it is still present in a config file it is ignored.
 

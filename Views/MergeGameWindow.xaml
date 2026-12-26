@@ -1,0 +1,82 @@
+﻿<Window x:Class="HUDNote.Views.MergeGameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource L.MergeTitle}"
+        Width="480"
+        Height="480"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PageBg}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}"
+        ShowInTaskbar="False"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal">
+
+    <Border BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 标题栏：与其它弹窗同高同字重 -->
+            <Grid Grid.Row="0" Height="40" Background="{DynamicResource TitleBarBg}"
+                  MouseLeftButtonDown="OnTitleBarMouseDown">
+                <TextBlock Text="{DynamicResource L.MergeTitle}" FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           Margin="18,0" VerticalAlignment="Center" />
+
+                <Button x:Name="BtnClose" Width="28" Height="28" HorizontalAlignment="Right"
+                        Margin="0,0,12,0" Background="Transparent" BorderThickness="0"
+                        Cursor="Hand" Click="OnCancelClick" ToolTip="{DynamicResource L.Close}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7">
+                                <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="{DynamicResource CloseIcon}"
+                                      StrokeThickness="1.5" StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CloseHoverBg}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Grid>
+
+            <TextBlock x:Name="TxtHint" Grid.Row="1" Margin="20,12,20,0" FontSize="12"
+                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+
+            <!-- 目标游戏列表：独立窗口承载，滚轮只滚列表，不影响设置面板的「无滚动条」体检 -->
+            <Border Grid.Row="2" Margin="20,10,20,0" CornerRadius="9" Padding="8,8"
+                    Background="{DynamicResource SoftBox}"
+                    BorderBrush="{DynamicResource CardBorder}" BorderThickness="1">
+                <Grid>
+                    <TextBlock x:Name="TxtEmpty" Text="{DynamicResource L.MergePickEmpty}"
+                               FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="Collapsed" TextWrapping="Wrap" TextAlignment="Center" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="GameList" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="3" Margin="20,14,20,16">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BtnCancel" Content="{DynamicResource L.Cancel}" Style="{StaticResource GhostButton}"
+                            Click="OnCancelClick" />
+                    <Button x:Name="BtnConfirm" Content="{DynamicResource L.MergePickConfirm}"
+                            Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Click="OnConfirmClick" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

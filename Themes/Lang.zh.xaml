@@ -316,5 +316,17 @@
     <sys:String x:Key="L.ArchiveSessionsTitle">最近会话</sys:String>
     <sys:String x:Key="L.ArchiveSessionsPage">共 {0} 场  {1} / {2}</sys:String>
     <sys:String x:Key="L.ArchiveSessionsEmpty">这款游戏还没有已收尾的会话</sys:String>
+    <sys:String x:Key="L.ArchiveMergeButton">合并到…</sys:String>
+    <sys:String x:Key="L.ArchiveMergeTip">记录因路径变化分成多条时，把这款游戏合并到另一个路径（只改 exe 路径，合并前自动备份）</sys:String>
+    <sys:String x:Key="L.MergeTitle">合并到其他游戏</sys:String>
+    <sys:String x:Key="L.MergeHint">把「{0}」的记录并入选中的目标游戏。只改写每场会话的 exe 路径，时长、次数与各项均值不变；执行前自动备份 usage.json。</sys:String>
+    <sys:String x:Key="L.MergePickEmpty">没有其他带 exe 路径的游戏可合并</sys:String>
+    <sys:String x:Key="L.MergePickConfirm">下一步</sys:String>
+    <sys:String x:Key="L.MergeConfirmBody">将「{0}」合并到「{1}」：&#x0a;&#x0a;源：{2}&#x0a;　{3} 场 · {4} · {5} 次&#x0a;目标：{6}&#x0a;　{7} 场 · {8} · {9} 次&#x0a;&#x0a;只改写这些会话的 exe 路径，时长、次数与均值不变。合并前会自动备份 usage.json。确定继续？</sys:String>
+    <sys:String x:Key="L.MergeNoPath">当前游戏没有记录 exe 路径，无法按路径合并。</sys:String>
+    <sys:String x:Key="L.MergeBusy">「{0}」正在记录中，请先退出该游戏再合并。</sys:String>
+    <sys:String x:Key="L.MergeNothing">没有需要合并的记录。</sys:String>
+    <sys:String x:Key="L.MergeDone">已合并 {0} 场记录到「{1}」。&#x0a;原账本备份：{2}</sys:String>
+    <sys:String x:Key="L.MergeFailed">合并失败：{0}</sys:String>
 
 </ResourceDictionary>

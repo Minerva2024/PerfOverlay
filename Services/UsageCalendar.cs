@@ -217,8 +217,9 @@ namespace HUDNote.Services
         /// <summary>
         /// 游戏身份合并键（汇总与单游戏接口共用，避免逻辑漂移）：
         /// exePath 去空白后非空 → "E|" + 小写 exePath；否则 → "N|" + ProcessWhitelist.Normalize(name)。
+        /// internal：UsagePathMerge / UsageStore.MergePath 复用同一规则，不自写一份。
         /// </summary>
-        private static string GameKey(string exePath, string name)
+        internal static string GameKey(string exePath, string name)
         {
             string exe = (exePath ?? "").Trim();
             return exe.Length > 0 ? "E|" + exe.ToLowerInvariant() : "N|" + ProcessWhitelist.Normalize(name);
