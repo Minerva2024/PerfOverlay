@@ -1,6 +1,6 @@
 ﻿# Known limitations
 
-> HUDNote v3.5.1 docs. Back to [README](../../README.en.md).
+> HUDNote v3.6.0 docs. Back to [README](../../README.en.md).
 
 - No auto-hide in game and auto-show on exit. Windows offers no public, reliable way to tell whether the foreground app is a game, so this project uses a process whitelist that is always on plus follow capture target. "监控桌面程序" only lets foreground programs show the overlay while no whitelisted game is running; it does not detect games either.
 - No network access, no update check and no auto-update. To upgrade, download the new `HUDNote-<version>.exe` from Releases and replace the old file yourself.

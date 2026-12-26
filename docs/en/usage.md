@@ -1,10 +1,10 @@
 ﻿# Usage, permissions and uninstall
 
-> HUDNote v3.5.1 docs. Back to [README](../../README.en.md).
+> HUDNote v3.6.0 docs. Back to [README](../../README.en.md).
 
 ## Download and run
 
-1. Download `HUDNote-3.5.1.exe` from [Releases](https://github.com/Minerva2024/HUDNote/releases/latest) and run it. It is a single portable exe: it writes nothing to system folders and never goes online (there is no online update check).
+1. Download `HUDNote-3.6.0.exe` from [Releases](https://github.com/Minerva2024/HUDNote/releases/latest) and run it. It is a single portable exe: it writes nothing to system folders and never goes online (there is no online update check).
 2. On first launch it asks once for administrator rights, which frame capture needs. If you decline, the app still runs, but 真实帧, 1% Low, 帧时 and FPS cannot open ETW sessions and stay hidden. CPU使用率, 内存使用率, 显存使用率, GPU使用率, GPU温度 and ACPI-based CPU温度 (when readable) still work. On Windows 11 CPU功耗 uses the system's energy meter and does not need elevation; only when it falls back to PawnIO (Windows 10 or systems without the interface) does it need rights, and otherwise stays hidden.
 3. Double-click the tray icon, or right-click it and choose "控制面板", to open the settings window. The window starts at 960×764 and can be enlarged. Three tabs sit in the title bar: 监控设置, 日历总览 and 游戏档案; see [Settings and overlay behavior](settings.md).
 4. The whitelist is always on and starts empty. An empty whitelist captures nothing, shows no overlay and records nothing. Go to "监控设置 → 行为 → 白名单程序", click "添加白名单程序", tick the program you want the overlay for and confirm. See [Process whitelist and capture target](whitelist.md) for details.

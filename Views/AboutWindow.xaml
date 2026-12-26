@@ -89,9 +89,14 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Button x:Name="BtnDone" Content="{DynamicResource L.Done}" HorizontalAlignment="Right"
-                        Style="{StaticResource PrimaryButton}" Padding="16,6" Margin="0,18,0,0"
-                        Click="OnCloseClick" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button x:Name="BtnFeedback" Content="{DynamicResource L.FeedbackButton}"
+                            Style="{StaticResource GhostButton}" Padding="12,6" Margin="0,0,8,0"
+                            Click="OnFeedbackClick" ToolTip="{DynamicResource L.FeedbackTip}" />
+                    <Button x:Name="BtnDone" Content="{DynamicResource L.Done}"
+                            Style="{StaticResource PrimaryButton}" Padding="16,6"
+                            Click="OnCloseClick" />
+                </StackPanel>
             </StackPanel>
         </Grid>
     </Border>

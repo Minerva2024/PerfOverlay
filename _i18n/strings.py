@@ -344,4 +344,12 @@ STRINGS = [
     ("MergeNothing", "没有需要合并的记录。"),
     ("MergeDone", "已合并 {0} 场记录到「{1}」。\n原账本备份：{2}"),
     ("MergeFailed", "合并失败：{0}"),
+    # ---- v3.6.0：抓取日志（反馈包） ----
+    ("TrayFeedback", "抓取日志"),
+    ("FeedbackButton", "抓取日志"),
+    ("FeedbackTip", "把日志、配置和系统环境打包成反馈包，存到程序所在目录"),
+    ("FeedbackDone", "反馈包已生成：\n{0}\n\n共 {1} 个文件，约 {2} KB。"),
+    ("FeedbackFallback", "程序目录不可写，已改存到：{0}"),
+    ("FeedbackOpenAsk", "是否打开所在文件夹？"),
+    ("FeedbackFailed", "生成反馈包失败：{0}"),
 ]

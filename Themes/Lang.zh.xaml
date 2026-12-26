@@ -328,5 +328,12 @@
     <sys:String x:Key="L.MergeNothing">没有需要合并的记录。</sys:String>
     <sys:String x:Key="L.MergeDone">已合并 {0} 场记录到「{1}」。&#x0a;原账本备份：{2}</sys:String>
     <sys:String x:Key="L.MergeFailed">合并失败：{0}</sys:String>
+    <sys:String x:Key="L.TrayFeedback">抓取日志</sys:String>
+    <sys:String x:Key="L.FeedbackButton">抓取日志</sys:String>
+    <sys:String x:Key="L.FeedbackTip">把日志、配置和系统环境打包成反馈包，存到程序所在目录</sys:String>
+    <sys:String x:Key="L.FeedbackDone">反馈包已生成：&#x0a;{0}&#x0a;&#x0a;共 {1} 个文件，约 {2} KB。</sys:String>
+    <sys:String x:Key="L.FeedbackFallback">程序目录不可写，已改存到：{0}</sys:String>
+    <sys:String x:Key="L.FeedbackOpenAsk">是否打开所在文件夹？</sys:String>
+    <sys:String x:Key="L.FeedbackFailed">生成反馈包失败：{0}</sys:String>
 
 </ResourceDictionary>

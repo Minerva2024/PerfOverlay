@@ -14,10 +14,10 @@
     <Platforms>x64</Platforms>
 
     <!-- 版本与署名 -->
-    <Version>3.5.1</Version>
-    <AssemblyVersion>3.5.1</AssemblyVersion>
-    <FileVersion>3.5.1</FileVersion>
-    <InformationalVersion>3.5.1</InformationalVersion>
+    <Version>3.6.0</Version>
+    <AssemblyVersion>3.6.0</AssemblyVersion>
+    <FileVersion>3.6.0</FileVersion>
+    <InformationalVersion>3.6.0</InformationalVersion>
     <AssemblyTitle>HUDNote 浮窗游记</AssemblyTitle>
     <Product>HUDNote</Product>
     <Description>游戏内性能浮窗与游玩记录：CPU / 内存 / 帧数 / 1% Low / 显存 / GPU / 温度 / 时间 / 功耗</Description>
@@ -47,6 +47,9 @@
     <Reference Include="Microsoft.CSharp" />
     <!-- ACPI 热区（root\WMI）走 System.Management，net48 框架自带，不额外内嵌 -->
     <Reference Include="System.Management" />
+    <!-- 抓取日志（反馈包）用 ZipArchive 打包，同为 net48 框架自带程序集 -->
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>
 
   <!-- _tools 下是配套的验证小工具（独立项目），不要被主项目编译进去；

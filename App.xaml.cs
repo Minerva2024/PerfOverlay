@@ -329,6 +329,46 @@ namespace HUDNote
                 return;
             }
 
+            // ---- 抓取日志（v3.6.0）：把日志、配置与环境信息打包成反馈包，无需窗口 ----
+            // 不带目录时存到程序所在目录（与界面的「抓取日志」一致）；带目录则优先存到那里。
+            // 结果写到 %TEMP%\hudnote-feedback-pack.txt。
+            if (HasArg(e.Args, "--feedback-pack"))
+            {
+                string outDir = ArgValue(e.Args, "--feedback-pack");
+                string report;
+                int code;
+                try
+                {
+                    var fr = Services.FeedbackPack.Create(null, outDir);
+                    if (fr.Success)
+                    {
+                        report = "OK " + fr.ZipPath + "  files=" + fr.FileCount + "  bytes=" + fr.TotalBytes
+                                 + (fr.Fallback ? "  (fallback->" + fr.Dir + ")" : "");
+                        code = 0;
+                    }
+                    else
+                    {
+                        report = "FAIL " + fr.Error;
+                        code = 2;
+                    }
+                    if (fr.Warnings != null && fr.Warnings.Count > 0)
+                        report += Environment.NewLine + string.Join(Environment.NewLine, fr.Warnings.ToArray());
+                }
+                catch (Exception ex)
+                {
+                    report = "EX " + ex;
+                    code = 2;
+                }
+                try
+                {
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "hudnote-feedback-pack.txt"),
+                        report, Encoding.UTF8);
+                }
+                catch (Exception) { }
+                Shutdown(code);
+                return;
+            }
+
             // ---- GPU 探针：PDH 占用率 + WDDM 温度（两条路都不需要管理员权限）----
             if (HasArg(e.Args, "--gpu-probe"))
             {
@@ -2833,7 +2873,7 @@ namespace HUDNote
                 "--readme-shot", "--menu-shot", "--window-audit", "--theme-probe", "--align",
                 "--tray-menu", "--tray-icon-test", "--hotkey-test", "--latency-test",
                 "--temp-probe", "--gpu-probe", "--lhm-probe", "--pm-cols", "--fg-probe", "--replay",
-                "--cpu-power-diag", "--usage-diag", "--calendar-audit"
+                "--cpu-power-diag", "--usage-diag", "--calendar-audit", "--feedback-pack"
             };
             foreach (var a in args)
             {
@@ -4225,6 +4265,7 @@ namespace HUDNote
                 || HasArg(args, "--fg-probe")
                 || HasArg(args, "--cpu-power-diag")
                 || HasArg(args, "--usage-diag")
+                || HasArg(args, "--feedback-pack")
                 || HasArg(args, "--calendar-audit")
                 || HasArg(args, "--handle-cycle")
                 || HasArg(args, "--handle-probe")
@@ -4704,6 +4745,7 @@ namespace HUDNote
             string textHide = UiText.T("L.CtxHide");
             string textShow = UiText.T("L.TrayShow");
             string textConsole = UiText.T("L.CtxSettings");
+            string textFeedback = UiText.T("L.TrayFeedback");
             string textStartupOn = UiText.T("L.TrayStartupOn");
             string textStartupOff = UiText.T("L.TrayStartupOff");
             string textExit = UiText.T("L.CtxExit");
@@ -4730,6 +4772,10 @@ namespace HUDNote
             var miSettings = new Forms.ToolStripMenuItem(textConsole);
             miSettings.Click += (s, e) => ShowSettings();
 
+            // 抓取日志（v3.6.0）：打包反馈包到程序同目录，方便反馈问题时附上现场
+            var miFeedback = new Forms.ToolStripMenuItem(textFeedback);
+            miFeedback.Click += (s, e) => FeedbackUi.Grab(null, _host != null ? _host.BuildStatusReport() : null);
+
             _miStartup = new Forms.ToolStripMenuItem(StartupTask.IsEnabled() ? textStartupOn : textStartupOff);
             _miStartup.Click += (s, e) =>
             {
@@ -4748,6 +4794,7 @@ namespace HUDNote
 
             menu.Items.Add(_miShow);
             menu.Items.Add(miSettings);
+            menu.Items.Add(miFeedback);
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(_miStartup);
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -4766,7 +4813,7 @@ namespace HUDNote
 
             int textW = 0;
             // 文案会随状态变长，按最长可能文案定宽，避免切换时菜单宽度跳动
-            foreach (string t in new[] { textHide, textShow, textConsole, textStartupOn, textStartupOff, textExit })
+            foreach (string t in new[] { textHide, textShow, textConsole, textFeedback, textStartupOn, textStartupOff, textExit })
                 textW = Math.Max(textW, Forms.TextRenderer.MeasureText(t, menu.Font).Width);
             int itemW = textW + 28;
             int itemH = Forms.TextRenderer.MeasureText("国", menu.Font).Height + 12;

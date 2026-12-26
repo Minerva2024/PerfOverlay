@@ -2966,7 +2966,8 @@ namespace HUDNote.Views
         {
             // 模态子窗：版本信息是个「看一眼就走」的小面板，没必要管理多实例。
             // Owner 指到本窗口，跟随居中；主面板此时不可点，避免把子窗盖到后面找不着。
-            var w = new AboutWindow { Owner = this };
+            // 把当前采集状态带过去：关于窗口里的「抓取日志」会写进反馈包的环境信息。
+            var w = new AboutWindow(_host != null ? _host.BuildStatusReport() : null) { Owner = this };
             w.ShowDialog();
         }
 

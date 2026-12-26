@@ -9,16 +9,30 @@ namespace HUDNote.Views
     /// <summary>关于：显示当前版本与基本信息（不再内置检查更新 / 自动更新）。</summary>
     public partial class AboutWindow : Window
     {
-        /// <summary>诊断用：底部按钮（完成）。</summary>
+        private readonly string _runtimeStatus;
+
+        /// <summary>诊断用：底部按钮（抓取日志 / 完成），供屏幕审计核对出框与重叠。</summary>
         public System.Windows.FrameworkElement[] ActionButtons()
         {
-            return new System.Windows.FrameworkElement[] { BtnDone };
+            return new System.Windows.FrameworkElement[] { BtnFeedback, BtnDone };
         }
 
-        public AboutWindow()
+        public AboutWindow() : this(null) { }
+
+        /// <summary>
+        /// <paramref name="runtimeStatus"/> 是「抓取日志」写进反馈包的当前采集状态
+        /// （帧数采集是否运行、采集目标等），不传则环境信息里注明未提供。
+        /// </summary>
+        public AboutWindow(string runtimeStatus)
         {
+            _runtimeStatus = runtimeStatus;
             InitializeComponent();
             TxtVersion.Text = "v" + AppInfo.CurrentVersion;
+        }
+
+        private void OnFeedbackClick(object sender, RoutedEventArgs e)
+        {
+            FeedbackUi.Grab(this, _runtimeStatus);
         }
 
         private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)

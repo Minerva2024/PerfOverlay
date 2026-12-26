@@ -286,6 +286,28 @@ namespace HUDNote.Services
         public int FramesTargetPid { get { return Frames.TargetPid; } }
 
         /// <summary>
+        /// 抓取日志（反馈包）里的「当前运行状态」段：采集是否在运行、目标、白名单放行、温度状态。
+        /// 只读这几个属性，不触发任何采集动作。
+        /// </summary>
+        public string BuildStatusReport()
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                sb.AppendLine("帧数采集: " + (FramesRunning ? "运行中" : "未运行") + "（" + FramesDiagnostic + "）");
+                sb.AppendLine("采集目标: " + (string.IsNullOrEmpty(FramesTarget)
+                    ? "（无）" : FramesTarget + "，PID " + FramesTargetPid));
+                sb.AppendLine("白名单放行: " + (WhitelistAllowed ? "是" : "否"));
+                sb.AppendLine("CPU 温度状态: " + CpuTempState);
+            }
+            catch (Exception ex)
+            {
+                sb.AppendLine("读取状态异常: " + ex.Message);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
         /// CT 当前的取数状态，给设置面板判断要不要显示感叹号。
         /// 只读，不会触发安装 —— 驱动不在就是 not_installed，仅此而已。
         ///

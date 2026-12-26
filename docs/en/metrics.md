@@ -1,6 +1,6 @@
 ﻿# Metric definitions
 
-> HUDNote v3.5.1 docs. Back to [README](../../README.en.md).
+> HUDNote v3.6.0 docs. Back to [README](../../README.en.md).
 
 When a metric has no readable value for the moment, the whole item hides on the overlay and in records; it never shows `N/A` or `--`. Summary figures in records are averages weighted by sample interval.
 

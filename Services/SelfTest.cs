@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Threading;
 
@@ -2517,6 +2518,189 @@ namespace HUDNote.Services
             w("");
         }
 
+        /// <summary>
+        /// 抓取日志 / 反馈包（v3.6.0）：收集过滤、zip 内容、同名避重、无配置不致命、默认目录。
+        /// 全程只在临时目录读写，不碰程序目录，也不动用户真实配置与日志。
+        /// </summary>
+        private static void RunFeedbackPackChecks(Action<string> w)
+        {
+            int pass = 0, fail = 0;
+            Action<string, bool, string> check = (name, ok, detail) =>
+            {
+                if (ok) pass++; else fail++;
+                w(string.Format("  [{0}] {1}{2}", ok ? "通过" : "失败", name,
+                    string.IsNullOrEmpty(detail) ? "" : "：" + detail));
+            };
+
+            string root = Path.Combine(Path.GetTempPath(),
+                "hudnote-fb-selftest-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            string temp = Path.Combine(root, "temp");
+            string cfgDir = Path.Combine(root, "cfg");
+            string outDir = Path.Combine(root, "out");
+            string outDir2 = Path.Combine(root, "out2");
+            try
+            {
+                Directory.CreateDirectory(temp);
+                Directory.CreateDirectory(cfgDir);
+                Directory.CreateDirectory(outDir);
+                Directory.CreateDirectory(outDir2);
+
+                // 假日志 / 诊断 / 干扰文件
+                File.WriteAllText(Path.Combine(temp, "hudnote-error.log"), "ERR sample line\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "hudnote-error-2026-12-25.log"), "ERR old\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "hudnote-frames.log"), "FRAMES sample\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "hudnote-handles.log"), "HANDLES sample\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "hudnote-usage-diag.txt"), "USAGE DIAG\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "hudnote-fgprobe.csv"), "a,b\r\n1,2\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "other-app.log"), "NOT OURS\r\n", Encoding.UTF8);
+                File.WriteAllText(Path.Combine(temp, "hudnote-ignore.json"), "{}", Encoding.UTF8);
+                string bigPath = Path.Combine(temp, "hudnote-huge.txt");
+                using (var fs = new FileStream(bigPath, FileMode.Create))
+                {
+                    fs.SetLength(FeedbackPack.MaxDiagFileBytes + 1);
+                }
+                string cfgPath = Path.Combine(cfgDir, "settings.json");
+                File.WriteAllText(cfgPath, "{\"ShowFps\":true}", Encoding.UTF8);
+
+                // 1) 收集过滤
+                var warns = new List<string>();
+                var files = FeedbackPack.CollectTempFiles(temp, warns);
+                var names = new List<string>();
+                for (int i = 0; i < files.Count; i++) names.Add(Path.GetFileName(files[i]));
+                bool hasLogs = names.Contains("hudnote-error.log")
+                               && names.Contains("hudnote-error-2026-12-25.log")
+                               && names.Contains("hudnote-frames.log")
+                               && names.Contains("hudnote-handles.log");
+                bool hasDiag = names.Contains("hudnote-usage-diag.txt") && names.Contains("hudnote-fgprobe.csv");
+                bool excluded = !names.Contains("other-app.log") && !names.Contains("hudnote-ignore.json")
+                                && !names.Contains("hudnote-huge.txt");
+                check("只收 hudnote-* 的 .log/.txt/.csv，超大诊断与其他文件不收",
+                    hasLogs && hasDiag && excluded && names.Count == 6,
+                    string.Join(",", names.ToArray()));
+
+                // 2) 打包成功与文件名
+                DateTime now = new DateTime(2026, 12, 26, 22, 30, 5);
+                var r = FeedbackPack.Build(outDir, now, "9.9.9", "测试状态行 123", temp, cfgPath);
+                string expectName = "HUDNote-反馈包-v9.9.9-20261226-223005.zip";
+                check("打包成功，文件名含版本与时间戳",
+                    r.Success && File.Exists(r.ZipPath) && Path.GetFileName(r.ZipPath) == expectName,
+                    r.Success ? Path.GetFileName(r.ZipPath) : r.Error);
+
+                // 3) zip 内容与清单（说明、环境信息、配置、日志/诊断分区，且不含账本与干扰文件）
+                var entries = new List<string>();
+                string envText = "", cfgText = "", readmeText = "";
+                if (r.Success)
+                {
+                    using (var zip = ZipFile.OpenRead(r.ZipPath))
+                    {
+                        for (int i = 0; i < zip.Entries.Count; i++)
+                        {
+                            var e = zip.Entries[i];
+                            entries.Add(e.FullName);
+                            if (e.FullName.EndsWith("/环境信息.txt", StringComparison.Ordinal))
+                            {
+                                using (var sr = new StreamReader(e.Open(), Encoding.UTF8)) envText = sr.ReadToEnd();
+                            }
+                            else if (e.FullName.EndsWith("/配置/settings.json", StringComparison.Ordinal))
+                            {
+                                using (var sr = new StreamReader(e.Open(), Encoding.UTF8)) cfgText = sr.ReadToEnd();
+                            }
+                            else if (e.FullName.EndsWith("/说明.txt", StringComparison.Ordinal))
+                            {
+                                using (var sr = new StreamReader(e.Open(), Encoding.UTF8)) readmeText = sr.ReadToEnd();
+                            }
+                        }
+                    }
+                }
+                string stamp = "HUDNote-反馈包-v9.9.9-20261226-223005/";
+                bool entriesOk = entries.Contains(stamp + "说明.txt")
+                    && entries.Contains(stamp + "环境信息.txt")
+                    && entries.Contains(stamp + "配置/settings.json")
+                    && entries.Contains(stamp + "日志/hudnote-error.log")
+                    && entries.Contains(stamp + "日志/hudnote-error-2026-12-25.log")
+                    && entries.Contains(stamp + "日志/hudnote-frames.log")
+                    && entries.Contains(stamp + "日志/hudnote-handles.log")
+                    && entries.Contains(stamp + "诊断/hudnote-usage-diag.txt")
+                    && entries.Contains(stamp + "诊断/hudnote-fgprobe.csv")
+                    && entries.Count == 9;
+                bool noLeak = true;
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    string n = entries[i];
+                    if (n.IndexOf("other-app.log", StringComparison.Ordinal) >= 0
+                        || n.IndexOf("hudnote-huge.txt", StringComparison.Ordinal) >= 0
+                        || n.EndsWith("usage.json", StringComparison.Ordinal)
+                        || n.EndsWith("usage.open.json", StringComparison.Ordinal))
+                        noLeak = false;
+                }
+                check("zip 含说明 / 环境信息 / 配置 / 日志与诊断分区，不含账本与其他文件",
+                    entriesOk && noLeak, string.Join(" | ", entries.ToArray()));
+
+                bool contentOk = envText.IndexOf("9.9.9", StringComparison.Ordinal) >= 0
+                                 && envText.IndexOf("测试状态行 123", StringComparison.Ordinal) >= 0
+                                 && envText.IndexOf("hudnote-error.log", StringComparison.Ordinal) >= 0
+                                 && envText.IndexOf("过大", StringComparison.Ordinal) >= 0
+                                 && cfgText.IndexOf("\"ShowFps\":true", StringComparison.Ordinal) >= 0
+                                 && readmeText.IndexOf("usage.json", StringComparison.Ordinal) >= 0;
+                check("环境信息写明版本 / 运行状态 / 清单与跳过原因，配置原样，说明提到不含账本", contentOk, "");
+
+                // 4) 同秒重复生成：文件名追加 -2，不覆盖旧包
+                var r2 = FeedbackPack.Build(outDir, now, "9.9.9", "第二次", temp, cfgPath);
+                check("同秒重复生成追加 -2 后缀，不覆盖",
+                    r2.Success && r2.ZipPath != r.ZipPath
+                    && Path.GetFileName(r2.ZipPath) == "HUDNote-反馈包-v9.9.9-20261226-223005-2.zip"
+                    && File.Exists(r.ZipPath),
+                    r2.Success ? Path.GetFileName(r2.ZipPath) : r2.Error);
+
+                // 5) 配置文件不存在：照常出包、不含配置分区，环境信息注明未包含
+                var r3 = FeedbackPack.Build(outDir2, now, "9.9.9", "无配置", temp,
+                    Path.Combine(cfgDir, "not-exists.json"));
+                bool r3HasCfg = false, r3EnvNote = false;
+                if (r3.Success)
+                {
+                    using (var zip = ZipFile.OpenRead(r3.ZipPath))
+                    {
+                        for (int i = 0; i < zip.Entries.Count; i++)
+                        {
+                            var e = zip.Entries[i];
+                            if (e.FullName.EndsWith("/配置/settings.json", StringComparison.Ordinal)) r3HasCfg = true;
+                            if (e.FullName.EndsWith("/环境信息.txt", StringComparison.Ordinal))
+                            {
+                                using (var sr = new StreamReader(e.Open(), Encoding.UTF8))
+                                {
+                                    string t = sr.ReadToEnd();
+                                    r3EnvNote = t.IndexOf("配置/settings.json: 未包含", StringComparison.Ordinal) >= 0;
+                                }
+                            }
+                        }
+                    }
+                }
+                check("没有配置文件时照常出包，不含配置条目并注明未包含",
+                    r3.Success && !r3HasCfg && r3EnvNote, r3.Success ? "" : r3.Error);
+
+                // 6) 默认输出目录是程序所在目录；OutputDirs 首选自定义目录、去重
+                string exeDir = "";
+                try { exeDir = Path.GetDirectoryName(AppInfo.CurrentExePath); } catch (Exception) { }
+                var dirs = FeedbackPack.OutputDirs(@"D:\pref");
+                bool dirOk = !string.IsNullOrEmpty(exeDir)
+                             && string.Equals(FeedbackPack.DefaultOutputDir(), exeDir, StringComparison.OrdinalIgnoreCase)
+                             && dirs.Count >= 1 && dirs[0] == @"D:\pref";
+                check("默认输出目录为 exe 所在目录；指定目录优先", dirOk, FeedbackPack.DefaultOutputDir());
+            }
+            catch (Exception ex)
+            {
+                fail++;
+                w("  [失败] 反馈包自检异常: " + ex.Message);
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch (Exception) { }
+            }
+
+            w(string.Format("  反馈包：通过 {0} 项，失败 {1} 项", pass, fail));
+            w("");
+        }
+
         public static void Run()
         {            var sb = new StringBuilder();
             Action<string> w = line => sb.AppendLine(line);
@@ -2764,6 +2948,10 @@ namespace HUDNote.Services
 
             w("--- 路径合并（v3.5.0）---");
             RunUsagePathMergeChecks(w);
+            w("");
+
+            w("--- 反馈包（v3.6.0）---");
+            RunFeedbackPackChecks(w);
             w("");
 
             w("--- ETW 会话清理（不得误杀当前采集会话）---");
